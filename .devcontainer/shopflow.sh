@@ -24,7 +24,7 @@ export SERVER_FORWARD_HEADERS_STRATEGY=framework
 [[ "$DB_PASSWORD" =~ ^[0-9a-f]{64}$ ]] || exit 1
 
 sudo service postgresql start
-sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d postgres <<SQL
+sudo runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -d postgres <<SQL
 SELECT 'CREATE ROLE shopflow LOGIN' WHERE NOT EXISTS
   (SELECT FROM pg_roles WHERE rolname = 'shopflow') \gexec
 ALTER ROLE shopflow PASSWORD '$DB_PASSWORD';
