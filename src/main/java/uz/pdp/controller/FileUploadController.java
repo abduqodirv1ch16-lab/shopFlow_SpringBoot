@@ -34,28 +34,14 @@ public class FileUploadController {
             throw new BadRequestException("Maksimal 5 tagacha rasm yuklash mumkin");
         }
 
-        Path uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize();
-        Files.createDirectories(uploadPath);
-
-        List<String> urls = new ArrayList<>();
+        List<String> names = new ArrayList<>();
         for (MultipartFile file : files) {
-            if (file.isEmpty()) continue;
-            String contentType = file.getContentType();
-            if (contentType == null || !contentType.startsWith("image/")) {
-                throw new BadRequestException("Faqat rasm fayllari (JPG, PNG, WEBP) ruxsat etiladi");
-            }
-
-            String ext = "";
-            String originalName = file.getOriginalFilename();
-            if (originalName != null && originalName.contains(".")) {
-                ext = originalName.substring(originalName.lastIndexOf("."));
-            }
-
-            String fileName = UUID.randomUUID() + ext;
-            Files.copy(file.getInputStream(), uploadPath.resolve(fileName), StandardCopyOption.REPLACE_EXISTING);
-            urls.add("/uploads/" + fileName);
+            names.add(imageName(file));
         }
-
+        List<String> urls = new ArrayList<>();
+        for (int i = 0; i < files.length; i++) {
+            urls.add(store(files[i], names.get(i)));
+        }
         return ResponseEntity.ok(ApiResponse.success("Rasmlar yuklandi", urls));
     }
 
@@ -63,26 +49,38 @@ public class FileUploadController {
     public ResponseEntity<ApiResponse<String>> uploadAvatar(
             @RequestParam("file") MultipartFile file) throws IOException {
 
+        String url = store(file, "avatar_" + imageName(file));
+        return ResponseEntity.ok(ApiResponse.success("Profil rasmi yuklandi", url));
+    }
+
+    private String imageName(MultipartFile file) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new BadRequestException("Rasm faylini tanlang");
         }
-        String contentType = file.getContentType();
-        if (contentType == null || !contentType.startsWith("image/")) {
-            throw new BadRequestException("Faqat rasm fayllari (JPG, PNG, WEBP) ruxsat etiladi");
+        byte[] header;
+        try (var input = file.getInputStream()) {
+            header = input.readNBytes(16);
         }
-
-        Path uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize();
-        Files.createDirectories(uploadPath);
-
-        String ext = "";
-        String originalName = file.getOriginalFilename();
-        if (originalName != null && originalName.contains(".")) {
-            ext = originalName.substring(originalName.lastIndexOf("."));
+        String hex = java.util.HexFormat.of().formatHex(header);
+        String extension;
+        if (hex.startsWith("ffd8ff")) {
+            extension = ".jpg";
+        } else if (hex.startsWith("89504e470d0a1a0a")) {
+            extension = ".png";
+        } else if (hex.startsWith("52494646") && hex.startsWith("57454250565038", 16)) {
+            extension = ".webp";
+        } else {
+            throw new BadRequestException("Faqat JPG, PNG yoki WEBP rasmlarini yuklang");
         }
+        return UUID.randomUUID() + extension;
+    }
 
-        String fileName = "avatar_" + UUID.randomUUID() + ext;
-        Files.copy(file.getInputStream(), uploadPath.resolve(fileName), StandardCopyOption.REPLACE_EXISTING);
-
-        return ResponseEntity.ok(ApiResponse.success("Profil rasmi yuklandi", "/uploads/" + fileName));
+    private String store(MultipartFile file, String name) throws IOException {
+        Path directory = Paths.get(uploadDir).toAbsolutePath().normalize();
+        Files.createDirectories(directory);
+        try (var input = file.getInputStream()) {
+            Files.copy(input, directory.resolve(name));
+        }
+        return "/uploads/" + name;
     }
 }

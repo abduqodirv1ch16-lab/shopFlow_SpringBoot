@@ -11,6 +11,8 @@ import uz.pdp.dto.response.OrderResponse;
 import uz.pdp.entity.*;
 import uz.pdp.enums.OrderStatus;
 import uz.pdp.enums.Role;
+import uz.pdp.enums.PaymentStatus;
+import java.util.Comparator;
 import uz.pdp.exception.BadRequestException;
 import uz.pdp.exception.ResourceNotFoundException;
 import uz.pdp.mapper.OrderMapper;
@@ -35,6 +37,7 @@ public class OrderServiceImpl implements OrderService {
     private final OrderRepo orderRepo;
     private final OrderMapper orderMapper;
     private final UserRepo userRepo;
+    private final PaymentRepo paymentRepo;
 
     @Override
     @Transactional
@@ -63,8 +66,10 @@ public class OrderServiceImpl implements OrderService {
 
         BigDecimal totalAmount = BigDecimal.ZERO;
 
-        for (CartItems item : cart.getItems()) {
-            Product product = item.getProduct();
+        // Lock products in a consistent order across checkout and cancellation.
+        for (CartItems item : cart.getItems().stream()
+                .sorted(Comparator.comparing(i -> i.getProduct().getId())).toList()) {
+            Product product = lockProduct(item.getProduct());
             if (!product.isActive()) {
                 throw new BadRequestException("Mahsulot sotuvdan olingan: " + product.getName());
             }
@@ -89,6 +94,9 @@ public class OrderServiceImpl implements OrderService {
             totalAmount = totalAmount.add(subtotal);
         }
 
+        if (totalAmount.compareTo(new BigDecimal("10000000000")) >= 0) {
+            throw new BadRequestException("Buyurtma summasi ruxsat etilgan chegaradan oshdi");
+        }
         order.setTotalAmount(totalAmount);
         Order savedOrder = orderRepo.save(order);
 
@@ -126,27 +134,30 @@ public class OrderServiceImpl implements OrderService {
         Order order = orderRepo.findByIdAndUserId(orderId, currentUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Buyurtma topilmadi"));
 
-        if (order.getStatus() == OrderStatus.SHIPPED || order.getStatus() == OrderStatus.DELIVERED) {
-            throw new BadRequestException("Buyurtma allaqachon jo'natilgan, uni bekor qilib bo'lmaydi!");
-        }
-        if (order.getStatus() == OrderStatus.CANCELLED) {
-            throw new BadRequestException("Buyurtma allaqachon bekor qilingan!");
-        }
-
-        restoreStock(order);
-        order.setStatus(OrderStatus.CANCELLED);
-        return orderMapper.toResponse(orderRepo.save(order));
+        return changeStatus(order, OrderStatus.CANCELLED);
     }
 
-    private void restoreStock(Order order) {
-        for (OrderItem item : order.getItems()) {
-            Product product = item.getProduct();
+    private Product lockProduct(Product product) {
+        return productRepo.findLockedById(product.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Mahsulot topilmadi"));
+    }
+
+    private void cancel(Order order) {
+        for (OrderItem item : order.getItems().stream()
+                .sorted(Comparator.comparing(i -> i.getProduct().getId())).toList()) {
+            Product product = lockProduct(item.getProduct());
+            if (product.getQuantity() > Integer.MAX_VALUE - item.getQuantity()) {
+                throw new BadRequestException("Ombor qoldig'i chegaradan oshdi");
+            }
             product.setQuantity(product.getQuantity() + item.getQuantity());
-            productRepo.save(product);
         }
+        paymentRepo.findByOrderIdOrderByCreatedAtDesc(order.getId()).stream()
+                .filter(payment -> payment.getPaymentStatus() == PaymentStatus.SUCCESS)
+                .forEach(payment -> payment.setPaymentStatus(PaymentStatus.REFUNDED));
     }
 
     @Override
+    @Transactional
     public Page<OrderResponse> getAllOrders(Pageable pageable) {
         return orderRepo.findAll(pageable).map(orderMapper::toResponse);
     }
@@ -154,13 +165,26 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public OrderResponse updateOrderStatus(Long orderId, OrderStatus newStatus) {
-        Order order = orderRepo.findById(orderId)
+        Order order = orderRepo.findLockedById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Buyurtma topilmadi, ID: " + orderId));
+        return changeStatus(order, newStatus);
+    }
 
-        if (order.getStatus() == OrderStatus.CANCELLED) {
-            throw new BadRequestException("Bekor qilingan buyurtma holatini o'zgartirib bo'lmaydi!");
+    private OrderResponse changeStatus(Order order, OrderStatus newStatus) {
+        boolean cancelling = newStatus == OrderStatus.CANCELLED;
+        boolean allowed = switch (order.getStatus()) {
+            case PENDING -> cancelling || newStatus == OrderStatus.CONFIRMED;
+            case CONFIRMED -> cancelling || newStatus == OrderStatus.PROCESSING;
+            case PROCESSING -> cancelling || newStatus == OrderStatus.SHIPPED;
+            case SHIPPED -> newStatus == OrderStatus.DELIVERED;
+            case DELIVERED, CANCELLED -> false;
+        };
+        if (!allowed) {
+            throw new BadRequestException("Holatni o'zgartirib bo'lmaydi: " + order.getStatus() + " -> " + newStatus);
         }
-
+        if (cancelling) {
+            cancel(order);
+        }
         order.setStatus(newStatus);
         return orderMapper.toResponse(orderRepo.save(order));
     }

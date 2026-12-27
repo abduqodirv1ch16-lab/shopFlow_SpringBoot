@@ -3,6 +3,8 @@ package uz.pdp.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -16,6 +18,8 @@ import uz.pdp.dto.response.ProductResponse;
 import uz.pdp.service.ProductService;
 
 import java.math.BigDecimal;
+import java.util.Set;
+import uz.pdp.exception.BadRequestException;
 
 @RestController
 @RequestMapping("/api/v1/products")
@@ -29,11 +33,19 @@ public class ProductController {
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) BigDecimal minPrice,
             @RequestParam(required = false) BigDecimal maxPrice,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(21474836) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "desc") String sortDir) {
 
+        if (!Set.of("id", "name", "price", "quantity", "createdAt", "updatedAt").contains(sortBy)
+                || !("asc".equalsIgnoreCase(sortDir) || "desc".equalsIgnoreCase(sortDir))) {
+            throw new BadRequestException("Saralash parametrlari noto'g'ri");
+        }
+        if ((minPrice != null && minPrice.signum() < 0) || (maxPrice != null && maxPrice.signum() < 0)
+                || (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0)) {
+            throw new BadRequestException("Narx oralig'i noto'g'ri");
+        }
         Sort sort = sortDir.equalsIgnoreCase("asc")
                 ? Sort.by(sortBy).ascending()
                 : Sort.by(sortBy).descending();
@@ -45,9 +57,9 @@ public class ProductController {
 
     @GetMapping("/search")
     public ResponseEntity<ApiResponse<Page<ProductResponse>>> searchProduct(
-            @RequestParam String keyword,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam @jakarta.validation.constraints.NotBlank String keyword,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(21474836) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
 
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
         Page<ProductResponse> products = productService.searchProduct(keyword, pageable);

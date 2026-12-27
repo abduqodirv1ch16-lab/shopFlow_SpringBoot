@@ -1,5 +1,7 @@
 package uz.pdp.config;
 
+import jakarta.transaction.Transactional;
+import org.springframework.beans.factory.annotation.Value;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
@@ -20,9 +22,22 @@ public class DataInitializer implements CommandLineRunner {
     private final CartRepo cartRepository;
     private final PasswordEncoder passwordEncoder;
 
+    @Value("${ADMIN_EMAIL:}")
+    private String email;
+
+    @Value("${ADMIN_PASSWORD:}")
+    private String password;
+
     @Override
+    @Transactional
     public void run(String... args) {
-        String adminEmail = "admin@gmail.com";
+        if (email.isBlank() && password.isBlank()) {
+            return;
+        }
+        if (email.isBlank() || password.isBlank()) {
+            throw new IllegalStateException("Set ADMIN_EMAIL and ADMIN_PASSWORD together");
+        }
+        String adminEmail = email.trim().toLowerCase(java.util.Locale.ROOT);
 
         if (!userRepository.existsByEmail(adminEmail)) {
             User admin = new User();
@@ -30,7 +45,7 @@ public class DataInitializer implements CommandLineRunner {
             admin.setLastName("Admin");
             admin.setEmail(adminEmail);
             admin.setPhone("+998901234567");
-            admin.setPassword(passwordEncoder.encode("admin123"));
+            admin.setPassword(passwordEncoder.encode(password));
             admin.setRole(Role.ADMIN);
             admin.setActive(true);
 

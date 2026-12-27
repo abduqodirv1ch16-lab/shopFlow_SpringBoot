@@ -2,6 +2,8 @@ package uz.pdp.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -29,8 +31,8 @@ public class AdminController {
 
     @GetMapping("/users")
     public ResponseEntity<ApiResponse<Page<UserResponse>>> getAllUsers(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "0") @Min(0) @Max(21474836) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
         Page<UserResponse> users = userService.getAllUsers(pageable);
         return ResponseEntity.ok(ApiResponse.success("Foydalanuvchilar ro'yxati", users));
@@ -47,8 +49,8 @@ public class AdminController {
 
     @GetMapping("/orders")
     public ResponseEntity<ApiResponse<Page<OrderResponse>>> getAllOrders(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "0") @Min(0) @Max(21474836) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
         Page<OrderResponse> orders = orderService.getAllOrders(pageable);
         return ResponseEntity.ok(ApiResponse.success("Barcha buyurtmalar ro'yxati", orders));
@@ -70,7 +72,7 @@ public class AdminController {
 
     @GetMapping("/statistics/top-products")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getTopSellingProducts(
-            @RequestParam(defaultValue = "10") int limit) {
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int limit) {
         List<Map<String, Object>> topSellingProducts = orderService.getTopSellingProducts(limit);
         return ResponseEntity.ok(ApiResponse.success("Eng ko'p sotilgan mahsulotlar", topSellingProducts));
     }

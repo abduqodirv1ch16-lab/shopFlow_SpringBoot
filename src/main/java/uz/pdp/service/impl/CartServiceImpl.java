@@ -57,11 +57,11 @@ public class CartServiceImpl implements CartService {
         Optional<CartItems> existingItemOpt = cartItemRepo.findByCartIdAndProductId(cart.getId(), product.getId());
         if (existingItemOpt.isPresent()) {
             CartItems existingItem = existingItemOpt.get();
-            int newQuantity = existingItem.getQuantity() + request.getQuantity();
+            long newQuantity = (long) existingItem.getQuantity() + request.getQuantity();
             if (newQuantity > product.getQuantity()) {
                 throw new BadRequestException("Omborda yetarli mahsulot yo'q! Mavjud qoldiq: " + product.getQuantity());
             }
-            existingItem.setQuantity(newQuantity);
+            existingItem.setQuantity((int) newQuantity);
             cartItemRepo.save(existingItem);
         } else {
             if (request.getQuantity() > product.getQuantity()) {

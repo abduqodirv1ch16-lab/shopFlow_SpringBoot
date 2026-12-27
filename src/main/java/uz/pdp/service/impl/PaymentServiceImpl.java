@@ -31,7 +31,7 @@ public class PaymentServiceImpl implements PaymentService {
     @Transactional
     public Payment processTestPayment(Long orderId, PaymentRequest request) {
         User currentUser = userService.getCurrentAuthenticatedUser();
-        Order order = orderRepo.findById(orderId)
+        Order order = orderRepo.findLockedById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Buyurtma topilmadi, ID: " + orderId));
 
         if (!order.getUser().getId().equals(currentUser.getId())) {

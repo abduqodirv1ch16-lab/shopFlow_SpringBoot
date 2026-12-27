@@ -8,7 +8,7 @@ import uz.pdp.entity.User;
 public interface UserService {
     User getCurrentAuthenticatedUser();
     UserResponse getMyProfile();
-    UserResponse updateMyProfile(String firstName, String lastName, String phone, String email, String password);
+    UserResponse updateMyProfile(String firstName, String lastName, String phone, String email, String oldPassword, String password);
     void changePassword(String oldPassword, String newPassword);
     Page<UserResponse> getAllUsers(Pageable pageable);
     UserResponse updateUserStatus(Long userId, boolean active);

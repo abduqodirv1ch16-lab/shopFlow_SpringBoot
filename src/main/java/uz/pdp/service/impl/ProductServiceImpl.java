@@ -18,6 +18,7 @@ import uz.pdp.service.ProductService;
 import java.math.BigDecimal;
 
 @Service
+@Transactional
 @RequiredArgsConstructor
 public class ProductServiceImpl implements ProductService {
 
@@ -58,7 +59,7 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public ProductResponse updateProduct(Long id, ProductRequest request) {
-        Product product = productRepo.findById(id)
+        Product product = productRepo.findLockedById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Mahsulot topilmadi, ID: " + id));
         Category category = categoryRepo.findById(request.getCategoryId()).orElseThrow(
                 () -> new ResourceNotFoundException("Kategoriya topilmadi, ID: " + request.getCategoryId())
@@ -70,7 +71,7 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public void deleteProduct(Long id) {
-        Product product = productRepo.findById(id)
+        Product product = productRepo.findLockedById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Mahsulot topilmadi, ID: " + id));
         product.setActive(false);
         productRepo.save(product);

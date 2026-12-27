@@ -26,9 +26,9 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public User getCurrentAuthenticatedUser() {
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        return userRepo.findByEmail(email)
-                .orElseThrow(() -> new ResourceNotFoundException("Joriy foydalanuvchi topilmadi: " + email));
+        Long userId = (Long) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        return userRepo.findById(userId).filter(User::isActive)
+                .orElseThrow(() -> new ResourceNotFoundException("Joriy foydalanuvchi topilmadi: " + userId));
     }
 
     @Override
@@ -39,7 +39,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public UserResponse updateMyProfile(String firstName, String lastName, String phone, String email, String newPassword) {
+    public UserResponse updateMyProfile(String firstName, String lastName, String phone, String email, String oldPassword, String newPassword) {
         User user = getCurrentAuthenticatedUser();
 
         if (firstName != null && !firstName.isBlank()) {
@@ -52,14 +52,14 @@ public class UserServiceImpl implements UserService {
             user.setPhone(phone.trim());
         }
         if (email != null && !email.isBlank()) {
-            String newEmail = email.toLowerCase().trim();
+            String newEmail = email.toLowerCase(java.util.Locale.ROOT).trim();
             if (!newEmail.equals(user.getEmail()) && userRepo.existsByEmail(newEmail)) {
                 throw new DataIntegrityViolationException("Ushbu email boshqa foydalanuvchi tomonidan ro'yxatdan o'tkazilgan: " + newEmail);
             }
             user.setEmail(newEmail);
         }
         if (newPassword != null && !newPassword.isBlank()) {
-            user.setPassword(passwordEncoder.encode(newPassword));
+            replacePassword(user, oldPassword, newPassword);
         }
 
         return userMapper.toResponse(userRepo.save(user));
@@ -70,15 +70,19 @@ public class UserServiceImpl implements UserService {
     public void changePassword(String oldPassword, String newPassword) {
         User user = getCurrentAuthenticatedUser();
 
-        if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
+        replacePassword(user, oldPassword, newPassword);
+        userRepo.save(user);
+    }
+
+    private void replacePassword(User user, String oldPassword, String newPassword) {
+        if (oldPassword == null || oldPassword.isBlank() || !passwordEncoder.matches(oldPassword, user.getPassword())) {
             throw new BadRequestException("Joriy parol noto'g'ri kiritildi");
         }
-        if (newPassword == null || newPassword.length() < 6) {
+        if (newPassword == null || newPassword.isBlank() || newPassword.length() < 6) {
             throw new BadRequestException("Yangi parol kamida 6 ta belgidan iborat bo'lishi kerak");
         }
 
         user.setPassword(passwordEncoder.encode(newPassword));
-        userRepo.save(user);
     }
 
     @Override

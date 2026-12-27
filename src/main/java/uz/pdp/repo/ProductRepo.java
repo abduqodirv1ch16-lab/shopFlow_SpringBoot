@@ -2,6 +2,8 @@ package uz.pdp.repo;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -11,6 +13,9 @@ import java.math.BigDecimal;
 import java.util.Optional;
 
 public interface ProductRepo extends JpaRepository<Product, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Product> findLockedById(Long id);
+
     Optional<Product> findByIdAndActiveTrue(Long id);
     Page<Product> findAllByActiveTrue(Pageable pageable);
     Page<Product> findByNameContainingIgnoreCaseAndActiveTrue(String keyword, Pageable pageable);

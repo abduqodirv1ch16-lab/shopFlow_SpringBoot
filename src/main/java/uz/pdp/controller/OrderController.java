@@ -3,6 +3,8 @@ package uz.pdp.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -29,8 +31,8 @@ public class OrderController {
 
     @GetMapping
     public ResponseEntity<ApiResponse<Page<OrderResponse>>> getMyOrders(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "0") @Min(0) @Max(21474836) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
         PageRequest pageRequest = PageRequest.of(page, size);
         Page<OrderResponse> orders = orderService.getMyOrder(pageRequest);
         return ResponseEntity.ok(ApiResponse.success("Buyurtmalar tarixi", orders));

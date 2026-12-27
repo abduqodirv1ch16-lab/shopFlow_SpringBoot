@@ -10,18 +10,23 @@ import lombok.Setter;
 @Setter
 public class RegisterRequest {
     @NotBlank(message = "Ism kiritilishi shart")
+    @Size(max = 50)
     private String firstname;
 
     @NotBlank(message = "Familiya kiritilishi shart")
+    @Size(max = 50)
     private String lastname;
 
     @NotBlank(message = "Email kiritilishi shart")
     @Email(message = "Email formati noto'g'ri")
+    @Size(max = 100)
     private String email;
 
     @NotBlank(message = "Telefon raqam kiritilishi shart")
+    @Size(max = 20)
     private String phone;
 
+    @Size(max = 500)
     private String avatarUrl;
 
     @NotBlank(message = "Parol kiritilishi shart")
