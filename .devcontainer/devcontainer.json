@@ -1,0 +1,14 @@
+{
+  "name": "ShopFlow • Java 21 and PostgreSQL",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "vscode",
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": { "label": "ShopFlow API", "onAutoForward": "notify" },
+    "5432": { "onAutoForward": "ignore" }
+  },
+  "postStartCommand": "bash .devcontainer/shopflow.sh start",
+  "customizations": {
+    "vscode": { "extensions": ["vscjava.vscode-java-pack"] }
+  }
+}
